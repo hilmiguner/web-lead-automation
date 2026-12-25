@@ -298,7 +298,7 @@ Mesajların yanıltıcı, saldırgan veya işletme adına içerik yayınlanmış
 - [x] CRM notu, durum, son görüşme, takip tarihi ve demo erişimi
 - [x] Outreach Assistant için mevcut CRM kayıtlarından seçim
 - [x] Dashboard'da CRM durumu değişikliklerini yeniden yükleme
-- [ ] Kullanıcı ortamında yenileme / yeniden başlatma kabulü
+- [x] Kullanıcı ortamında yenileme / yeniden başlatma kabulü (26 Aralık 2026, 12/12 PASS)
 
 Saha bulguları ve regresyon kapsamı: [MVP kabul kaydı](docs/MVP_ACCEPTANCE_2026-12-25.md).
 
@@ -337,6 +337,8 @@ Demo linkli satış mesajını kopyala
 ↓
 CRM durumunu CONTACTED yap
 ```
+
+**Durum (26 Aralık 2026):** M5.3 teknik kabulü 12/12 PASS, 153/153 otomatik test başarılı; PR #19 main'e birleştirildi. Gerçek ücretli satış ve dönüşüm doğrulaması henüz yapılmadı. Yeni özelliklerden önce kontrollü saha pilotu.
 
 Bu noktadan sonra amaç:
 
