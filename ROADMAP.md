@@ -286,10 +286,21 @@ Mesajların yanıltıcı, saldırgan veya işletme adına içerik yayınlanmış
 
 ## M5.2 — İletişim takibi
 
-- [ ] `CONTACTED` durumuna hızlı geçiş
-- [ ] Son iletişim tarihi
-- [ ] Kısa görüşme notu
-- [ ] Takip edilmesi gereken lead'leri göster
+- [x] `CONTACTED` durumuna hızlı geçiş
+- [x] Son iletişim tarihi
+- [x] Kısa görüşme notu
+- [x] Takip edilmesi gereken lead'leri göster
+
+## M5.3 — Oturumdan bağımsız CRM
+
+- [x] SQLite kayıtlarından bağımsız CRM sayfası
+- [x] İşletme adı ve CRM durumu filtreleri
+- [x] CRM notu, durum, son görüşme, takip tarihi ve demo erişimi
+- [x] Outreach Assistant için mevcut CRM kayıtlarından seçim
+- [x] Dashboard'da CRM durumu değişikliklerini yeniden yükleme
+- [ ] Kullanıcı ortamında yenileme / yeniden başlatma kabulü
+
+Saha bulguları ve regresyon kapsamı: [MVP kabul kaydı](docs/MVP_ACCEPTANCE_2026-12-25.md).
 
 **Çıkış kriteri:**
 

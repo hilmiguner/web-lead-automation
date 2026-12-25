@@ -13,7 +13,6 @@ from web_lead_automation.dashboard import (
     SELECTED_PLACE_SESSION_KEY,
     apply_tracked_state,
     find_lead_by_place_id,
-    lead_detail_label,
     replace_result_lead,
 )
 from web_lead_automation.services.lead_history import LeadSearchWithHistoryResult
@@ -86,14 +85,15 @@ def main() -> None:
     _render_due_follow_ups(repository)
 
     result = st.session_state.get(SEARCH_RESULT_SESSION_KEY)
-    if not isinstance(result, LeadSearchWithHistoryResult) or not result.leads:
+    records = {lead.external_place_id: lead for lead in repository.list()}
+    if not records:
         st.info(
             "Yeni bir lead ile çalışmak için ana Lead Finder sayfasında bölge/sektör araması yap. "
             "Yukarıdaki takip listesi CRM verisinden bağımsız olarak kullanılabilir."
         )
         return
 
-    place_ids = [item.lead.place.place_id for item in result.leads]
+    place_ids = list(records)
     selected_place_id = st.session_state.get(SELECTED_PLACE_SESSION_KEY)
     if selected_place_id not in place_ids:
         selected_place_id = place_ids[0]
@@ -103,26 +103,26 @@ def main() -> None:
         "Lead",
         options=place_ids,
         index=current_index,
-        format_func=lambda place_id: lead_detail_label(
-            find_lead_by_place_id(result.leads, place_id)  # type: ignore[arg-type]
+        format_func=lambda place_id: (
+            f"{records[place_id].display_name or place_id} - {records[place_id].status.value}"
         ),
     )
     st.session_state[SELECTED_PLACE_SESSION_KEY] = selected_place_id
 
-    selected = find_lead_by_place_id(result.leads, selected_place_id)
-    if selected is None:
-        st.error("Seçilen lead mevcut arama sonucunda bulunamadı.")
-        return
-
-    place = selected.lead.place
-    tracked = repository.get_by_place_id(place.place_id)
-    demo_url = tracked.demo_url if tracked else None
+    tracked = records[selected_place_id]
+    selected = (
+        find_lead_by_place_id(result.leads, selected_place_id)
+        if isinstance(result, LeadSearchWithHistoryResult) else None
+    )
+    business_name = tracked.display_name or selected_place_id
+    demo_url = tracked.demo_url
 
     info_left, info_right = st.columns(2)
     with info_left:
-        st.write(f"**İşletme:** {place.display_name or place.place_id}")
-        st.write(f"**Telefon:** {place.national_phone_number or '—'}")
-        st.write(f"**CRM:** {selected.status.value}")
+        st.write(f"**İşletme:** {business_name}")
+        phone = selected.lead.place.national_phone_number if selected else None
+        st.write(f"**Telefon:** {phone or 'Güncel arama verisi gerekli'}")
+        st.write(f"**CRM:** {tracked.status.value}")
     with info_right:
         st.write(
             "**Son iletişim:** "
@@ -154,10 +154,10 @@ def main() -> None:
         help="Demo linki önce Lead Finder sayfasında Netlify'a yayınlanıp CRM'e kaydedilmelidir.",
     )
 
-    sector = str(st.session_state.get(SEARCH_SECTOR_SESSION_KEY) or "").strip() or None
+    sector = (str(st.session_state.get(SEARCH_SECTOR_SESSION_KEY) or "").strip() or None) if selected else None
     try:
         bundle = generate_outreach_bundle(
-            business_name=place.display_name or place.place_id,
+            business_name=business_name,
             sector=sector,
             demo_url=demo_url,
             include_demo_link=include_demo_link,
@@ -207,11 +207,11 @@ def _render_due_follow_ups(repository: LeadRepository) -> None:
 
 def _render_contact_form(
     selected,
-    result: LeadSearchWithHistoryResult,
+    result: LeadSearchWithHistoryResult | None,
     repository: LeadRepository,
-    tracked: TrackedLead | None,
+    tracked: TrackedLead,
 ) -> None:
-    place = selected.lead.place
+    place_id = tracked.external_place_id
     st.divider()
     st.subheader("İletişim takibi")
     st.caption(
@@ -219,7 +219,7 @@ def _render_contact_form(
         "CONTACTED olur; daha ileri CRM durumları geriye alınmaz."
     )
 
-    with st.form(f"contact_form_{place.place_id}"):
+    with st.form(f"contact_form_{place_id}"):
         contact_note = st.text_area(
             "Kısa görüşme notu",
             value=tracked.contact_note if tracked else "",
@@ -242,17 +242,17 @@ def _render_contact_form(
 
     now = datetime.now(timezone.utc)
     updated = repository.record_contact(
-        place.place_id,
+        place_id,
         contact_note=contact_note,
         contacted_at=now,
         follow_up_at=follow_up_datetime(follow_up_option, now=now),
     )
-    st.session_state[SEARCH_RESULT_SESSION_KEY] = replace_result_lead(
-        result,
-        apply_tracked_state(selected, updated),
-    )
+    if selected is not None and isinstance(result, LeadSearchWithHistoryResult):
+        st.session_state[SEARCH_RESULT_SESSION_KEY] = replace_result_lead(
+            result, apply_tracked_state(selected, updated),
+        )
     st.session_state[OUTREACH_FLASH_SESSION_KEY] = (
-        f"{place.display_name or 'Lead'} iletişimi kaydedildi."
+        f"{tracked.display_name or 'Lead'} iletişimi kaydedildi."
     )
     st.rerun()
 

@@ -334,8 +334,17 @@ def run_dashboard() -> None:
     result = st.session_state.get(SEARCH_RESULT_SESSION_KEY)
     if not isinstance(result, LeadSearchWithHistoryResult):
         st.info("Başlamak için bölge ve sektör seçip **Lead Ara** butonuna bas.")
+        st.page_link("pages/CRM.py", label="Kayıtlı müşterileri aç")
         return
 
+    # CRM edits made on another page must not leave stale search-result state.
+    tracked_by_id = {lead.external_place_id: lead for lead in repository.list()}
+    result = replace(result, leads=tuple(
+        apply_tracked_state(item, tracked_by_id[item.lead.place.place_id])
+        if item.lead.place.place_id in tracked_by_id else item
+        for item in result.leads
+    ))
+    st.session_state[SEARCH_RESULT_SESSION_KEY] = result
     visible_leads = _render_filters(result.leads)
     _render_search_results(result, visible_leads)
     if not visible_leads:
