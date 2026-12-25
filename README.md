@@ -82,6 +82,10 @@ Başlangıç bölgesi: **Gemlik → Bursa → yakın ilçeler**.
 - Public deploy'da yalnızca `index.html` dosyalarını yayınlama; `demo.json` local kalır
 - Demo hub için `robots.txt` ile arama motoru taramasını engelleme
 - Lead bazlı local demo temizleme ve Netlify yapılandırılmışsa public kopyayı senkronize etme
+- Bağımsız CRM sayfası: kayıtlı işletmelerde ad/durum filtresi, CRM notu ve durum düzenleme, son temas, takip ve demo bağlantıları
+- Outreach Assistant: yeni arama yapmadan SQLite kayıtlarından satış metni, iletişim kaydı ve takip yönetimi
+
+CRM ve Outreach sayfaları yeni oturumda da erişilebilir. Google Places arama sonuçları geçici kalır; telefon, adres ve skor gibi güncel arama alanları için gerektiğinde kullanıcı yeni arama başlatır. Bu özellik yeni işletme detaylarını kalıcılaştırmaz ve otomatik mesaj göndermez.
 
 ## Kurulum
 
