@@ -219,3 +219,60 @@ def test_replace_result_lead_preserves_order_and_pagination() -> None:
     assert updated_result.leads[1].status is LeadStatus.CONTACTED
     assert updated_result.leads[1].note == "Called"
     assert updated_result.next_page_token == "next-token"
+
+
+def test_v24_dashboard_verified_services_reopen_clear_and_regenerate(tmp_path):
+    import json
+    from streamlit.testing.v1 import AppTest
+    from web_lead_automation.demo import DemoGenerationRequest, DemoGenerator
+    from web_lead_automation.services.ai_content import DemoAIContent, GeneratedService
+
+    content = DemoAIContent(
+        tone="Sade", hero_title="Saç kesimi hakkında bilgi alın",
+        hero_text="Gemlik'te seçenekleri inceleyin.",
+        about_text="Saç kesimi seçenekleri hakkında doğrudan bilgi alın.",
+        services=(
+            GeneratedService(title="Saç kesimi", description="Saç kesimi hakkında bilgi alın."),
+            GeneratedService(title="Sakal bakımı", description="Sakal bakımı hakkında bilgi alın."),
+            GeneratedService(title="Fön", description="Fön hakkında doğrudan bilgi alın."),
+        ),
+        primary_cta_text="İletişime geçin", secondary_cta_text="Telefonla görüşün",
+        seo_title="Örnek Kuaför", seo_description="Sentetik site önizlemesi.", content_notes=(),
+    )
+    demos = tmp_path / "demos"
+    verified = ("Saç kesimi", "Sakal tıraşı", "Fön")
+    generated = DemoGenerator(demos).generate(DemoGenerationRequest(
+        external_place_id="place-1", business_name="Örnek Kuaför", sector="kuaför berber",
+        content=content, phone_number="0224 000 00 00", layout="hair_editorial",
+        known_services=verified,
+    ))
+    app = f"""
+from pathlib import Path
+from test_dashboard import _lead
+from web_lead_automation.dashboard import _render_ai_content_draft
+from web_lead_automation.config import Settings
+from web_lead_automation.storage.crm import LeadRepository
+settings = Settings(_env_file=None, app_env="test", lead_db_path=Path({str(tmp_path / 'crm.sqlite3')!r}),
+                    demo_output_path=Path({str(demos)!r}), google_places_api_key=None, openai_api_key=None,
+                    netlify_auth_token=None, netlify_site_id=None)
+repository = LeadRepository(settings.lead_db_path)
+repository.initialize()
+_render_ai_content_draft(_lead(), settings, repository)
+"""
+    key = "ai_known_services_place-1"
+    expected = ", ".join(verified)
+    at = AppTest.from_string(app, default_timeout=15).run()
+    assert not at.exception
+    assert at.text_area(key=key).value == expected
+    at.text_area(key=key).set_value("").run()
+    at.button(key="generate_demo_place-1").click().run()
+    assert not at.exception and not at.error
+    assert 'class="service-figure"' not in generated.index_path.read_text(encoding="utf-8")
+    assert json.loads(generated.manifest_path.read_text(encoding="utf-8"))["known_services"] == []
+    at = AppTest.from_string(app, default_timeout=15).run()
+    assert at.text_area(key=key).value == ""
+    at.text_area(key=key).set_value(expected).run()
+    at.button(key="generate_demo_place-1").click().run()
+    assert not at.exception and not at.error
+    assert generated.index_path.read_text(encoding="utf-8").count('class="service-figure"') == 3
+    assert AppTest.from_string(app, default_timeout=15).run().text_area(key=key).value == expected

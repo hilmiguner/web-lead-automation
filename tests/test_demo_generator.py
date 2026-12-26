@@ -258,3 +258,61 @@ def test_v2_escapes_content_and_omits_unavailable_contact(tmp_path):
     assert "javascript:alert" not in html
     assert 'href="tel:' not in html
     assert "Adres bilgisi eklenecek" not in html
+
+@pytest.mark.parametrize("layout", ["hair_editorial", "hair_studio"])
+def test_v24_only_confirmed_service_photos_and_manifest(tmp_path, layout):
+    from base64 import b64decode
+    import re
+    content = _content().model_copy(update={"services": (
+        GeneratedService(title="Saç kesimi", description="Saç kesimi hakkında bilgi alın."),
+        GeneratedService(title="Sakal bakımı", description="Sakal bakımı hakkında bilgi alın."),
+        GeneratedService(title="Fön", description="Fön hakkında bilgi alın."),
+    )})
+    req = _request(layout=layout, content=content, known_services=("ERKEK SAÇ KESİMİ","Sakal tıraşı", "Fön"))
+    gen=DemoGenerator(tmp_path)
+    rendered=gen.generate(req)
+    html=rendered.index_path.read_text(encoding="utf-8")
+    assert html.count('class="service-figure"')==3
+    for category in ("cut","beard","style"):
+        assert f"class=\"service-media service-media--{category}\"" in html
+    assert html.count('AI üretimi temsili görsel · İşletmeye ait değildir.')==3
+    assert html.count("data:image/webp;base64,")==2
+    asset=re.search(r'background-image:url\("data:image/webp;base64,([^"]+)"\)',html)
+    assert asset and b64decode(asset.group(1))[8:12]==b"WEBP"
+    assert len(html.encode())<250_000
+    saved=gen.load_saved_draft(external_place_id=req.external_place_id,business_name=req.business_name)
+    assert saved.known_services==req.known_services
+    assert saved.layout.value==layout
+
+def test_v24_no_photo_for_unconfirmed_generic_or_duplicate_cards(tmp_path):
+    content=_content().model_copy(update={"services": (
+        GeneratedService(title="Saç kesimi", description="Saç kesimi hakkında bilgi alın."),
+        GeneratedService(title="Erkek saç kesimi", description="Kesim hakkında bilgi alın."),
+        GeneratedService(title="Sakal bakımı", description="Sakal bakımı hakkında bilgi alın."),
+        GeneratedService(title="Randevu", description="Fön veya saç kesimi için bilgi alın."),
+    )})
+    gen=DemoGenerator(tmp_path)
+    req=_request(layout="hair_editorial",content=content,known_services=("Saç tıraşı",))
+    result=gen.generate(req)
+    html=result.index_path.read_text(encoding="utf-8")
+    assert html.count('class="service-figure"')==1
+    assert 'service-media service-media--cut' in html
+    assert 'service-media service-media--beard' not in html
+    assert 'service-media service-media--style' not in html
+    result=gen.generate(_request(layout="hair_editorial",content=content,known_services=()))
+    assert 'class="service-figure"' not in result.index_path.read_text(encoding="utf-8")
+    result=gen.generate(_request(layout="classic",content=content,known_services=("Saç kesimi",)))
+    assert 'class="service-figure"' not in result.index_path.read_text(encoding="utf-8")
+
+def test_v24_old_manifest_missing_verified_services_and_invalid_values(tmp_path):
+    gen=DemoGenerator(tmp_path)
+    req=_request(layout="hair_studio")
+    res=gen.generate(req)
+    payload=json.loads(res.manifest_path.read_text(encoding="utf-8"))
+    payload.pop("known_services")
+    res.manifest_path.write_text(json.dumps(payload),encoding="utf-8")
+    assert gen.load_saved_draft(external_place_id=req.external_place_id,business_name=req.business_name).known_services==()
+    payload["known_services"]="sac kesimi"
+    res.manifest_path.write_text(json.dumps(payload),encoding="utf-8")
+    with pytest.raises(DemoGenerationError):
+        gen.load_saved_draft(external_place_id=req.external_place_id,business_name=req.business_name)

@@ -585,10 +585,12 @@ def _render_ai_content_draft(
     )
     known_services_raw = st.text_area(
         "Doğrulanmış hizmetler (opsiyonel)",
+        value=", ".join(saved_draft.known_services) if saved_draft else "",
         placeholder="Örn. Saç kesimi, sakal tıraşı. Bilmiyorsan boş bırak.",
         help=(
             "Buraya yalnızca doğruladığın hizmetleri yaz. Boş bırakırsan AI belirli "
-            "bir hizmeti işletme sunuyormuş gibi iddia etmeyecek."
+            "bir hizmeti işletme sunuyormuş gibi iddia etmeyecek. V2 hizmet görselleri "
+            "yalnızca bu listeyle güvenli biçimde eşleşen kartlara eklenir."
         ),
         key=f"ai_known_services_{place_id}",
     )
@@ -644,6 +646,7 @@ def _render_ai_content_draft(
         saved_theme=saved_draft.theme_key if saved_draft else None,
         saved_brand_mark=saved_draft.brand_mark_text if saved_draft else None,
         saved_layout=saved_draft.layout if saved_draft else None,
+        known_services=parse_known_services(known_services_raw),
         path_key=path_key,
     )
 
@@ -727,6 +730,7 @@ def _render_demo_generation_controls(
     saved_brand_mark: str | None,
     path_key: str,
     saved_layout: DemoLayout | None = None,
+    known_services: tuple[str, ...] = (),
 ) -> None:
     """Render demo generation, preview, sharing and cleanup controls."""
 
@@ -788,6 +792,7 @@ def _render_demo_generation_controls(
                     theme=ThemeKey(selected_theme_value),
                     brand_mark_text=brand_mark.strip() or None,
                     layout=layout,
+                    known_services=known_services,
                 )
             )
         except (DemoGenerationError, ValueError) as exc:

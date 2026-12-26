@@ -384,8 +384,10 @@ generate_outreach_message
 - [x] AI üretimi temsili görsel, görünür açıklama, self-contained HTML
 - [x] Müşteri odaklı AI metin yönergesi; doğrulanmamış iddiaları önleme
 - [x] V1 manifest uyumluluğu ve yerel otomatik regresyon
-- [ ] CI ve Windows local masaüstü/mobil görsel kabul
-- [ ] Farklı görsel setleri, doğrulanmış hizmetlere özel kart görselleri ve isteğe bağlı galeri
+- [x] V2.3 Windows local masaüstü/mobil görsel kabul (bc48e2a CI başarılı)
+- [x] V2.4 doğrulanmış hizmetlere özel, temsili kart görselleri ve iletişim düzeni; yerel kabul
+- [ ] Bütünleşik son aday CI ve PR onayı
+- [ ] V2.5 farklı görsel setleri ve isteğe bağlı galeri
 - [ ] Diğer sektörlere genişleme; demo varyantı bazında gerçek satış dönüşümü ölçümü
 
 Bkz. [pilot geliştirme ve QA kaydı](docs/DEMO_ENGINE_V2_PILOT.md).

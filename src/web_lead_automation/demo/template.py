@@ -70,6 +70,7 @@ class DemoTemplateContext:
     place_types: tuple[str, ...] = ()
     brand_mark_text: str | None = None
     layout: DemoLayout | str = DemoLayout.CLASSIC
+    known_services: tuple[str, ...] = ()
 
 
 def render_demo_html(context: DemoTemplateContext) -> str:
@@ -213,6 +214,11 @@ def render_demo_html(context: DemoTemplateContext) -> str:
         or f"{business_name} için hazırlanmış web sitesi demo önizlemesi."
     ).strip()
 
+    service_media = _service_media(services, context.known_services) if layout is not DemoLayout.CLASSIC else {}
+    media_style = _service_media_style() if service_media else ""
+    if not media_style:
+        service_media = {}
+
     mapping = {
         "seo_title": escape(seo_title),
         "seo_description": escape(seo_description, quote=True),
@@ -223,7 +229,8 @@ def render_demo_html(context: DemoTemplateContext) -> str:
         "hero_text": escape(hero_text),
         "about_text": escape(about_text),
         "visual_label": escape(theme.visual_label),
-        "service_cards": _render_service_cards(services, numbered=layout is DemoLayout.CLASSIC),
+        "service_cards": _render_service_cards(services, numbered=layout is DemoLayout.CLASSIC, media=service_media),
+        "service_media_style": media_style,
         "layout": layout.value,
         "hero_visual": _hair_visual() if layout is not DemoLayout.CLASSIC else "",
         "contact_details": _v2_contact_details(phone_display, phone_href, normalized_address, maps_href),
@@ -493,16 +500,67 @@ def _v2_contact_details(
     return "".join(details) or "<p>İletişim bilgileri henüz mevcut değil.</p>"
 
 
-def _render_service_cards(services: tuple[DemoService, ...], *, numbered: bool = True) -> str:
+# Restrict photo selection to explicitly operator-confirmed service categories.
+# Exact normalized aliases avoid guessing from AI descriptions, sector or business type.
+_HAIR_SERVICE_ALIASES = {
+    "cut": frozenset(("sac kesimi", "erkek sac kesimi", "sac kesim", "sac tirasi", "erkek sac tirasi")),
+    "beard": frozenset(("sakal tirasi", "sakal bakimi", "sakal kesimi", "sakal sekillendirme")),
+    "style": frozenset(("fon", "sac sekillendirme", "sac fonu", "fon cekimi")),
+}
+_HAIR_SERVICE_ALT = {
+    "cut": "Saç kesimi temsili görseli",
+    "beard": "Sakal bakımı temsili görseli",
+    "style": "Saç şekillendirme temsili görseli",
+}
+
+
+def _service_category(label: str) -> str | None:
+    normalized = unicodedata.normalize("NFKD", label.strip().casefold().replace("ı", "i"))
+    normalized = " ".join("".join(c for c in normalized if not unicodedata.combining(c)).split())
+    return next((key for key, aliases in _HAIR_SERVICE_ALIASES.items() if normalized in aliases), None)
+
+
+def _service_media(services: tuple[DemoService, ...], known: tuple[str, ...]) -> dict[int, str]:
+    verified = {_service_category(label) for label in known}
+    used = set()
+    result = {}
+    for index, service in enumerate(services, start=1):
+        category = _service_category(service.title)
+        if category is not None and category in verified and category not in used:
+            result[index] = category
+            used.add(category)
+    return result
+
+
+def _service_media_style() -> str:
+    asset = files("web_lead_automation.demo.templates").joinpath("hair_services.webp")
+    if not asset.is_file():
+        return ""
+    data = base64.b64encode(asset.read_bytes()).decode("ascii")
+    return f'<style>.service-media {{background-image:url("data:image/webp;base64,{data}")}}</style>'
+
+
+def _render_service_cards(services: tuple[DemoService, ...], *, numbered: bool = True,
+                          media: dict[int, str] | None = None) -> str:
     cards: list[str] = []
     for index, service in enumerate(services, start=1):
         title = _required(service.title, f"services[{index}].title")
         description = _required(service.description, f"services[{index}].description")
+        category = (media or {}).get(index)
+        visual = ""
+        if category:
+            visual = (
+                f'<figure class="service-figure"><div class="service-media service-media--{category}" '
+                f'role="img" aria-label="{_HAIR_SERVICE_ALT[category]}"></div>'
+                '<figcaption>AI üretimi temsili görsel · İşletmeye ait değildir.</figcaption></figure>'
+            )
         cards.append(
-            "<article class=\"service-card\">" +
+            "<article class=\"service-card\">" + visual +
             (f"<span class=\"service-index\">{index:02d}</span>" if numbered else "") +
+            ('<div class="service-copy">' if not numbered else "") +
             f"<h3>{escape(title)}</h3>"
-            f"<p>{escape(description)}</p>"
+            f"<p>{escape(description)}</p>" +
+            ("</div>" if not numbered else "") +
             "</article>"
         )
     return "\n".join(cards)

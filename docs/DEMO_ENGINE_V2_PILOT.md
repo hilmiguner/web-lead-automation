@@ -44,3 +44,12 @@ Amaç: gerçek potansiyel müşteriye gönderilen demonun görsel kalitesini, g�
 Hizmetlere özel görsel setleri (yalnız doğrulanmış hizmetler; temsili etiket), galeri,
 daha fazla sektör ve görsel çeşitlilik. Saha satış pilotu ile cevap/görüşme/satış oranlarını
 ölçmeden V2'nin ticari başarısı doğrulanmış sayılmaz.
+
+## 26 Aralık — V2.3 / V2.4 Windows yerel kabul
+
+- V2.3, PR 20 bc48e2a: 158/158 yerel test, CI 51983942772 başarılı. Gerçek Edge 1440/390/320 CSS px, 9/9 yatay taşma yok ve 27/27 iframe navigasyonu. V1'de mevcut demo rozeti örtüşmesi, V2'de metin ağırlıklı kartlar ve iletişim boşluğu tespit edildi.
+- V2.4: yeni özgün AI temsili fotoğraf seti (saç kesimi, sakal bakımı, fön), üç panelli tek 1050×700 WebP, 62.424 bayt. Görseller gerçek işletmeye ait değildir. Tek gömülü varlık, ağ isteği/artı bağımlılık yok. Başlık ve operatörün doğruladığı hizmet arasındaki tam normalize kategori eşlemesi zorunlu; AI açıklaması, sektör veya doğrulanmamış hizmetten fotoğraf türetilmez. Tekrarlanan kategori bir fotoğraf, bilinmeyen kart metin olarak kalır. Her fotoğrafın yanında temsili açıklama.
+- Doğrulanmış hizmetler isteğe bağlı manifest alanında korunur; eski manifest boş liste kabul edilir. V1 HTML düzeni değişmedi. İki V2 şablonunda iletişim alanı iki sütun, mobilde tek sütun; sabit hızlı iletişim için alt güvenli boşluk bırakılır.
+- Monster izole sentetik kabul: 163/163 pytest (Python 3.13.7), smoke test, gerçek Streamlit UI'da üretme/yeniden açma/filtreyi boşaltıp yeniden oluşturma/V1'e dönüş, paket içeriğinde iki WebP ve ZIP bütünlüğü PASS. İlk offline wheel denemesinde mevcut venv'de setuptools eksik; QA dizininde cache'den ayrı setuptools/wheel ile başarı. Ana çalışma ortamı değiştirilmedi.
+- Gerçek Edge: üç tasarım × 1440/390/320 px, 9/9 taşma yok; 27/27 iframe anchor hedef görünür. Mobilde iletişim paneli hızlı iletişim çubuğunun üstünde erişilebilir. İki V2'de doğru üç farklı görsel, açıklamalar ve iletişim düzeni görsel olarak incelendi. HTML <250 KB; telefon/harita hedefleri korunuyor, doğrulanmamış WhatsApp yok.
+- Aday sentetik; müşteri verisine, gerçek CRM ve demo dizinine dokunulmadı. Netlify/AI/Places çağrısı, merge ve deploy yapılmadı. Açık PR'a skip-ci commit; son toplu CI ve kullanıcı onayı bekleniyor. V2.5: alternatif fotoğraf setleri ve isteğe bağlı galeri; satış başarısı henüz ölçülmedi.

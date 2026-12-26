@@ -63,6 +63,7 @@ class DemoGenerationRequest:
     theme: ThemeKey | str | None = None
     brand_mark_text: str | None = None
     layout: DemoLayout | str = DemoLayout.CLASSIC
+    known_services: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -87,6 +88,7 @@ class SavedDemoDraft:
     theme_key: ThemeKey
     brand_mark_text: str | None
     layout: DemoLayout = DemoLayout.CLASSIC
+    known_services: tuple[str, ...] = ()
 
 
 class DemoGenerator:
@@ -135,6 +137,7 @@ class DemoGenerator:
                 place_types=tuple(request.place_types),
                 brand_mark_text=request.brand_mark_text,
                 layout=request.layout,
+                known_services=request.known_services,
             )
         )
         manifest = _manifest_json(
@@ -220,6 +223,9 @@ class DemoGenerator:
             content = DemoAIContent.model_validate(payload["content"])
             theme_key = ThemeKey(payload["theme"])
             layout = DemoLayout(payload.get("layout", DemoLayout.CLASSIC.value))
+            known_services = payload.get("known_services", [])
+            if not isinstance(known_services, list) or any(not isinstance(item, str) for item in known_services):
+                raise DemoGenerationError("Saved demo verified services are invalid.")
             sector = _required(str(payload["sector"]), "sector")
             brand_mark = payload.get("brand_mark_text")
             if brand_mark is not None and not isinstance(brand_mark, str):
@@ -236,6 +242,7 @@ class DemoGenerator:
             theme_key=theme_key,
             brand_mark_text=brand_mark,
             layout=layout,
+            known_services=tuple(known_services),
         )
 
 
@@ -273,6 +280,7 @@ def _manifest_json(
         "sector": sector,
         "theme": theme_key.value,
         "layout": DemoLayout(request.layout).value,
+        "known_services": list(request.known_services),
         "brand_mark_text": request.brand_mark_text,
         "content": request.content.model_dump(mode="json"),
         "contact": {

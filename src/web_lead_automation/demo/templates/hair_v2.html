@@ -36,10 +36,17 @@ h2{font-size:clamp(2rem,3.5vw,3rem);margin-bottom:20px}h3{font-size:1.12rem;line
 .button-secondary{color:var(--accent)}
 section[id]{scroll-margin-top:20px}.section{padding:54px 0;border-top:1px solid var(--line)}
 .service-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
-.service-card{background:var(--surface);padding:28px;border:1px solid var(--line);border-top:3px solid var(--accent)}
+.service-card{display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--line);border-top:3px solid var(--accent);min-width:0;overflow:hidden}
+.service-copy{padding:26px;min-width:0}
+.service-figure{min-width:0;background:var(--hero)}
+.service-media{aspect-ratio:4/3;background-size:300% auto;background-repeat:no-repeat;background-position:center}
+.service-media--cut{background-position:left center}.service-media--beard{background-position:center center}.service-media--style{background-position:right center}
+.service-figure figcaption{padding:8px 12px;color:var(--muted);font-size:11px;line-height:1.4}
 .about{display:grid;grid-template-columns:1fr 1.6fr;gap:40px}
-.contact-panel{background:var(--surface);padding:32px;border:1px solid var(--line)}
-.contact-panel p{margin:12px 0}.contact-panel strong{font-size:13px;color:var(--muted)}
+.contact-panel{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);gap:40px;background:var(--surface);padding:40px;border:1px solid var(--line);align-items:start}
+.contact-intro p{color:var(--muted)}.contact-info{min-width:0}
+.contact-info p{margin:0 0 16px}.contact-info strong{font-size:13px;color:var(--muted)}
+.contact-info .contact-actions{margin-top:16px}.contact-info .button{max-width:100%;overflow-wrap:anywhere}
 footer{border-top:1px solid var(--line);padding:24px 0;font-size:13px;color:var(--muted)}
 .mobile-contact{display:none}
 body[data-layout="hair_studio"] .hero{grid-template-columns:minmax(0,1fr);gap:30px;padding:46px 0}
@@ -49,19 +56,24 @@ body[data-layout="hair_studio"] .hero-visual img{aspect-ratio: 2.3/1}
 body[data-layout="hair_studio"] .hero-visual{border-radius:20px;overflow:hidden}
 body[data-layout="hair_studio"] .button{border-radius:999px}
 body[data-layout="hair_studio"] .service-grid{grid-template-columns:1fr}
-body[data-layout="hair_studio"] .service-card{display:grid;grid-template-columns:1fr 2fr;gap:24px;border:0;border-bottom:1px solid var(--line);background:transparent;padding:22px 0}
+body[data-layout="hair_studio"] .service-card{display:grid;grid-template-columns:minmax(0,1fr);gap:26px;border:0;border-bottom:1px solid var(--line);background:transparent;padding:22px 0;align-items:center}
+body[data-layout="hair_studio"] .service-card:has(.service-figure){grid-template-columns:minmax(0,1fr) minmax(0,2fr)}
+body[data-layout="hair_studio"] .service-figure{border-radius:12px;overflow:hidden}
+body[data-layout="hair_studio"] .service-copy{padding:0}
 @media(max-width:740px){
 .wrap{width:calc(100% - 32px)}.nav{align-items:flex-start;flex-direction:column;gap:12px;padding:16px 0}.brand{max-width:100%}nav{gap:18px}
 .hero{grid-template-columns:1fr;gap:24px;padding:36px 0}h1{font-size:clamp(2.25rem,10vw,3.5rem)}
-.service-grid,.about{grid-template-columns:1fr;gap:16px}.section{padding:36px 0}
-body[data-layout="hair_studio"] .service-card{grid-template-columns:1fr;gap:0}
+.service-grid,.about,.contact-panel{grid-template-columns:1fr;gap:22px}.section{padding:36px 0}
+body[data-layout="hair_studio"] .service-card:has(.service-figure){grid-template-columns:1fr;gap:18px}
 body[data-layout="hair_studio"] .hero-visual img{aspect-ratio:3/2}
-.contact-panel,.service-card{padding:22px}
-.mobile-contact{display:flex;position:sticky;bottom:0;z-index:2;background:var(--surface);border-top:1px solid var(--line);padding:8px 16px calc(8px + env(safe-area-inset-bottom));gap:8px}
+.contact-panel,.service-copy{padding:22px}
+.mobile-contact{display:flex;position:fixed;inset:auto 0 0;z-index:2;background:var(--surface);border-top:1px solid var(--line);padding:8px 16px calc(8px + env(safe-area-inset-bottom));gap:8px}
+body:has(.mobile-contact){padding-bottom:calc(80px + env(safe-area-inset-bottom))}:root:has(.mobile-contact){scroll-padding-bottom:calc(80px + env(safe-area-inset-bottom))}
 .mobile-contact a{flex:1;padding:10px;text-align:center;background:var(--accent);color:var(--on-accent);text-decoration:none;font-weight:600}
 }
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
 </style>
+$service_media_style
 </head>
 <body data-layout="$layout">
 <header><div class="wrap nav"><a class="brand" href="#top"><span class="brand-mark">$brand_initial</span><span>$business_name</span></a><nav aria-label="Ana menü"><a href="#services">Hizmetler</a><a href="#about">Hakkımızda</a><a href="#contact">İletişim</a></nav></div></header>
@@ -70,7 +82,7 @@ body[data-layout="hair_studio"] .hero-visual img{aspect-ratio:3/2}
 <section class="hero"><div class="hero-copy"><p class="eyebrow">$sector</p><h1>$hero_title</h1><p>$hero_text</p>$hero_actions</div>$hero_visual</section>
 <section class="section" id="services"><h2>Hizmetler</h2><div class="service-grid">$service_cards</div></section>
 <section class="section about" id="about"><h2>Hakkımızda</h2><div><p>$about_text</p></div></section>
-<section class="section" id="contact"><div class="contact-panel"><h2>İletişim</h2><p>$business_name</p>$contact_details $contact_actions</div></section>
+<section class="section" id="contact"><div class="contact-panel"><div class="contact-intro"><h2>İletişim</h2><p>$business_name</p></div><div class="contact-info">$contact_details $contact_actions</div></div></section>
 </main>
 <footer><div class="wrap">$business_name · Demo önizlemesi</div></footer>
 $mobile_contact

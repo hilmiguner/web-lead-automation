@@ -93,7 +93,10 @@ Bakım & Stil teması seçildiğinde **Sayfa tasarımı** alanından Klasik (V1)
 Editorial (koyu, iki sütun) veya Studio (açık, geniş fotoğraf) seçilebilir.
 Yeni tasarım ancak Demo Oluştur / Yeniden Oluştur ile yerel dosyaya yazılır;
 eski manifestler klasik olarak açılır. V2 fotoğrafı AI üretimi olup gerçek
-işletmeye ait değildir; bu bilgi görselin yanında gösterilir.
+işletmeye ait değildir; bu bilgi görselin yanında gösterilir. V2 hizmet kartlarında
+saç kesimi, sakal bakımı ve fön için temsili görseller yalnızca operatörün
+Doğrulanmış hizmetler alanında belirttiği kategoriyle eşleşirse görünür.
+Eşleşmeyen kartlar metin olarak kalır; liste demo taslağına kaydedilir.
 
 Kabul testinde ayrı demo çıktı klasörü kullanın ve yayınlama/temizleme
 işlemlerini çalıştırmayın: mevcut Netlify yayıncısı tüm yerel demo dizinini
