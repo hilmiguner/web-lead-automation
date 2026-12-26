@@ -1,0 +1,46 @@
+# Demo Engine V2 — kuaför/berber pilotu
+
+Tarih: 2026-12-26. Başlangıç: teknik MVP kabul edildi (153 test).
+Amaç: gerçek potansiyel müşteriye gönderilen demonun görsel kalitesini, güvenini ve satışa uygunluğunu artırmak. Dönüşüm henüz ölçülmedi.
+
+## V1 görsel inceleme bulguları
+
+- Fotoğraf yerine tekrarlanan işletme adı ve boş görsel panel; mor genel tema.
+- Satıcıya hitap eden üretim/teknik metinler, gereksiz kart numaraları ve geniş boşluklar.
+- Sabit demo etiketi CTA alanına yaklaşabiliyor; hosting rozeti harici bir unsur.
+- İletişim ve iç navigasyon daha önce kullanıcı tarafından kabul edildi. Bu işlevler korunmalı.
+- Gerçek işletme fotoğrafı, hizmetleri veya doğrulanmamış satış vaatleri kopyalanmamalı.
+
+## Pilot kapsamı ve kararlar
+
+- Klasik düzen varsayılan ve geri dönüş yolu; mevcut kayıtlar otomatik değiştirilmez.
+- Bakım & Stil teması altında iki ayrı V2 kompozisyonu: koyu Editorial (yan yana hero, kartlar), açık Studio (ortalanmış hero, geniş fotoğraf, liste düzeni). Renkler sabittir.
+- Tek özgün AI temsili saç bakım fotoğrafı; 1200×800 WebP, ~78 KiB; işyeri/çalışan fotoğrafı değildir. Görsel altı açıklama görünür. HTML içine gömülür, yayıncının tek dosyalı yapısı korunur.
+- V2'de kalıcı demo uyarısı normal belge akışındadır; dekoratif numaralar, teknik filler ve eksik iletişim alanı placeholder'ları kaldırıldı.
+- Responsive CSS, klavye focus ve reduced-motion; gerçek tarayıcı görsel kabulü bekliyor.
+- CTA güvenli hedef çözümlemesi ve escaped HTML korunur; telefon numarasından WhatsApp türetilmez. AI içerik promptu müşteri odaklı, yalnızca doğrulanmış gerçeklere bağlı; eski taslaklar otomatik yeniden yazılmaz.
+- Manifest v1'e opsiyonel layout alanı eklendi. Eski manifest classic kabul edilir. Bilinmeyen layout ve uyumsuz tema reddedilir.
+- Netlify yayınlama ve CRM şeması değişmedi. Tüm çıktı dizini yayınlandığından izole QA klasörü kullanılması gerekir. Bu aşamada gerçek demo yayınlanmadı.
+
+## Kontroller
+
+- Python 3.12 ortamında 158 pytest başarılı (153 mevcut + 5 yeni test sonucu).
+- Yeni testler: 2 varyantın manifest roundtrip, gerçek gömülü WebP, noindex, CTA ve anchor; eski manifest; geçersiz layout ile dosyayı koruma; HTML escaping ve eksik iletişim.
+- İki sentetik HTML üretildi (~112 KiB). Tarayıcı görsel testi çalıştırılamadı: sistem Chromium launcher'ı mevcut, çalıştırılabilir Chromium binary yok; Playwright indirme adresi HTTP 403 döndürdü. Ekran görüntüsü/mobil taşma testi PASS olarak sayılmadı.
+- Gerçek AI API isteği ve Netlify yayınlama yapılmadı; CI ve kullanıcı local kabul bekliyor.
+
+## Local kabul (yayınlamadan)
+
+1. İzole demo çıktı dizini, test CRM veritabanı ve mevcut test çalışma akışını kullan; gerçek demo dizinine yazma. Netlify publish/cleanup yapma.
+2. Kuaför/berber lead'ini seç, gerekirse yeniden AI metni üret; metnin müşteriye hitap ettiğini ve belirtilmeyen hizmet/iddia içermediğini kontrol et.
+3. Bakım & Stil > Editorial seç; oluştur ve local preview aç. Görsel ve temsili açıklama, monogram, kontrast, masaüstü ve dar ekran kontrolü.
+4. Studio ile tekrarla; kompozisyon değişmeli. 320–390 px genişlikte yatay taşma olmamalı.
+5. Hizmetler/Hakkımızda/İletişim iframe içinde kaydırmalı; telefon, konum geçerli hedeflere yönelmeli. WhatsApp yalnız doğrulanmış numarayla görünmeli.
+6. Uygulamayı yeniden aç, seçilen layout ve içerik korunmalı. Classic seçerek V1'e geri dönülebilmeli.
+7. Görsel kabul ve CI sonrası ayrı yayın kararı ver. Mevcut hub'ı izinsiz yayınlama.
+
+## Sonraki dilim
+
+Hizmetlere özel görsel setleri (yalnız doğrulanmış hizmetler; temsili etiket), galeri,
+daha fazla sektör ve görsel çeşitlilik. Saha satış pilotu ile cevap/görüşme/satış oranlarını
+ölçmeden V2'nin ticari başarısı doğrulanmış sayılmaz.

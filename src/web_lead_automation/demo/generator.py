@@ -14,6 +14,7 @@ from typing import Any
 
 from pydantic import ValidationError
 
+from web_lead_automation.demo.layout import DemoLayout
 from web_lead_automation.demo.template import (
     DemoService,
     DemoTemplateContext,
@@ -61,6 +62,7 @@ class DemoGenerationRequest:
     place_types: tuple[str, ...] = ()
     theme: ThemeKey | str | None = None
     brand_mark_text: str | None = None
+    layout: DemoLayout | str = DemoLayout.CLASSIC
 
 
 @dataclass(frozen=True, slots=True)
@@ -84,6 +86,7 @@ class SavedDemoDraft:
     content: DemoAIContent
     theme_key: ThemeKey
     brand_mark_text: str | None
+    layout: DemoLayout = DemoLayout.CLASSIC
 
 
 class DemoGenerator:
@@ -131,6 +134,7 @@ class DemoGenerator:
                 theme=theme.key,
                 place_types=tuple(request.place_types),
                 brand_mark_text=request.brand_mark_text,
+                layout=request.layout,
             )
         )
         manifest = _manifest_json(
@@ -215,6 +219,7 @@ class DemoGenerator:
                 raise DemoGenerationError("Saved demo manifest belongs to another lead.")
             content = DemoAIContent.model_validate(payload["content"])
             theme_key = ThemeKey(payload["theme"])
+            layout = DemoLayout(payload.get("layout", DemoLayout.CLASSIC.value))
             sector = _required(str(payload["sector"]), "sector")
             brand_mark = payload.get("brand_mark_text")
             if brand_mark is not None and not isinstance(brand_mark, str):
@@ -230,6 +235,7 @@ class DemoGenerator:
             content=content,
             theme_key=theme_key,
             brand_mark_text=brand_mark,
+            layout=layout,
         )
 
 
@@ -266,6 +272,7 @@ def _manifest_json(
         "business_name": business_name,
         "sector": sector,
         "theme": theme_key.value,
+        "layout": DemoLayout(request.layout).value,
         "brand_mark_text": request.brand_mark_text,
         "content": request.content.model_dump(mode="json"),
         "contact": {

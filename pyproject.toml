@@ -27,7 +27,7 @@ dev = [
 where = ["src"]
 
 [tool.setuptools.package-data]
-"web_lead_automation.demo.templates" = ["*.html"]
+"web_lead_automation.demo.templates" = ["*.html", "*.webp"]
 
 [tool.pytest.ini_options]
 addopts = "-q"

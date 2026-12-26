@@ -193,3 +193,68 @@ def test_different_place_ids_cannot_collide_on_same_business_name() -> None:
 def test_generate_rejects_blank_identity_fields(tmp_path) -> None:
     with pytest.raises(ValueError, match="external_place_id must not be empty"):
         DemoGenerator(tmp_path).generate(_request(external_place_id="   "))
+
+
+@pytest.mark.parametrize("layout", ["hair_editorial", "hair_studio"])
+def test_hair_v2_roundtrip_and_self_contained_media(tmp_path, layout):
+    from base64 import b64decode
+    import re
+
+    generator = DemoGenerator(tmp_path)
+    request = _request(layout=layout, whatsapp_number=None, brand_mark_text="OK")
+    generated = generator.generate(request)
+    html = generated.index_path.read_text(encoding="utf-8")
+    assert f'<body data-layout="{layout}">' in html
+    assert '<span class="brand-mark">OK</span>' in html
+    assert 'name="robots" content="noindex, nofollow"' in html
+    assert "işletmeye ait değildir" in html
+    image = re.search(r'src="data:image/webp;base64,([^"]+)"', html)
+    assert image and b64decode(image.group(1))[8:12] == b"WEBP"
+    assert len(html.encode()) < 250_000
+    assert 'href="tel:+902241234567"' in html
+    assert 'href="https://maps.google.com/example"' in html
+    assert "https://wa.me/" not in html
+    assert 'class="service-index"' not in html
+    for section in ("services", "about", "contact"):
+        assert f'href="#{section}"' in html and f'id="{section}"' in html
+    assert "data-demo-internal-navigation" in html
+    draft = generator.load_saved_draft(external_place_id=request.external_place_id,
+                                       business_name=request.business_name)
+    assert draft.layout.value == layout
+    assert draft.brand_mark_text == "OK"
+
+
+def test_v1_manifest_without_layout_remains_classic(tmp_path):
+    generator = DemoGenerator(tmp_path)
+    request = _request()
+    generated = generator.generate(request)
+    old_manifest = json.loads(generated.manifest_path.read_text(encoding="utf-8"))
+    old_manifest.pop("layout")
+    generated.manifest_path.write_text(json.dumps(old_manifest), encoding="utf-8")
+    draft = generator.load_saved_draft(external_place_id=request.external_place_id,
+                                       business_name=request.business_name)
+    assert draft.layout.value == "classic"
+    assert 'data-demo-theme="hair_beauty"' in generated.index_path.read_text(encoding="utf-8")
+
+
+def test_invalid_layout_does_not_replace_existing_demo(tmp_path):
+    generator = DemoGenerator(tmp_path)
+    generated = generator.generate(_request())
+    before = generated.index_path.read_bytes()
+    with pytest.raises(ValueError):
+        generator.generate(_request(layout="untrusted"))
+    with pytest.raises(ValueError):
+        generator.generate(_request(layout="hair_editorial", theme=ThemeKey.AUTOMOTIVE))
+    assert generated.index_path.read_bytes() == before
+
+
+def test_v2_escapes_content_and_omits_unavailable_contact(tmp_path):
+    generator = DemoGenerator(tmp_path)
+    html = generator.generate(_request(layout="hair_studio", business_name="<script>Demo</script>",
+                                       phone_number=None, whatsapp_number=None,
+                                       address=None, maps_url="javascript:alert(1)")).index_path.read_text(encoding="utf-8")
+    assert "&lt;script&gt;Demo&lt;/script&gt;" in html
+    assert "<script>Demo</script>" not in html
+    assert "javascript:alert" not in html
+    assert 'href="tel:' not in html
+    assert "Adres bilgisi eklenecek" not in html

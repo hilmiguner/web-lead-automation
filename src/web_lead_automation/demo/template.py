@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import re
 import unicodedata
 from dataclasses import dataclass
@@ -10,6 +11,7 @@ from importlib.resources import files
 from string import Template
 from urllib.parse import urlparse
 
+from web_lead_automation.demo.layout import DemoLayout
 from web_lead_automation.demo.theme import ThemeKey, render_theme_css, resolve_theme
 
 
@@ -32,7 +34,8 @@ document.addEventListener("click", function (event) {
     return;
   }
   event.preventDefault();
-  target.scrollIntoView({behavior: "smooth", block: "start"});
+  var reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  target.scrollIntoView({behavior: reduced ? "auto" : "smooth", block: "start"});
 });
 </script>"""
 
@@ -66,6 +69,7 @@ class DemoTemplateContext:
     theme: ThemeKey | str | None = None
     place_types: tuple[str, ...] = ()
     brand_mark_text: str | None = None
+    layout: DemoLayout | str = DemoLayout.CLASSIC
 
 
 def render_demo_html(context: DemoTemplateContext) -> str:
@@ -99,30 +103,40 @@ def render_demo_html(context: DemoTemplateContext) -> str:
         place_types=tuple(context.place_types),
     )
 
-    template_text = (
-        files("web_lead_automation.demo.templates")
-        .joinpath("default.html")
-        .read_text(encoding="utf-8")
-    )
-    template_text = template_text.replace(
-        '<span class="brand-mark">$business_name</span>',
-        '<span class="brand-mark">$brand_initial</span>',
-        1,
-    )
-    template_text = _replace_action_blocks(template_text)
-    template_text = _inject_internal_navigation(template_text)
+    layout = DemoLayout(context.layout)
+    if layout is not DemoLayout.CLASSIC and theme.key is not ThemeKey.HAIR_BEAUTY:
+        raise ValueError("Hair V2 layouts require the hair & beauty theme.")
+    if layout is DemoLayout.CLASSIC:
+        template_text = (
+            files("web_lead_automation.demo.templates")
+            .joinpath("default.html")
+            .read_text(encoding="utf-8")
+        )
+        template_text = template_text.replace(
+            '<span class="brand-mark">$business_name</span>',
+            '<span class="brand-mark">$brand_initial</span>',
+            1,
+        )
+        template_text = _replace_action_blocks(template_text)
+        template_text = _inject_internal_navigation(template_text)
 
-    theme_style = (
-        f'<style data-demo-theme="{escape(theme.key.value, quote=True)}">\n'
-        f"{render_theme_css(theme)}\n"
-        "</style>"
-    )
-    template_text = template_text.replace("</head>", f"{theme_style}\n</head>", 1)
-    template_text = template_text.replace(
-        "İşletmenize hızlıca ulaşın, hizmetleri inceleyin ve konum bilgisine tek ekrandan erişin.",
-        "$visual_label",
-        1,
-    )
+        theme_style = (
+            f'<style data-demo-theme="{escape(theme.key.value, quote=True)}">\n'
+            f"{render_theme_css(theme)}\n"
+            "</style>"
+        )
+        template_text = template_text.replace("</head>", f"{theme_style}\n</head>", 1)
+        template_text = template_text.replace(
+            "İşletmenize hızlıca ulaşın, hizmetleri inceleyin ve konum bilgisine tek ekrandan erişin.",
+            "$visual_label",
+            1,
+        )
+
+    else:
+        template_text = files("web_lead_automation.demo.templates").joinpath(
+            "hair_v2.html"
+        ).read_text(encoding="utf-8")
+        template_text = _inject_internal_navigation(template_text)
 
     phone_display = (context.phone_number or "").strip()
     phone_digits = _phone_digits(phone_display)
@@ -149,6 +163,9 @@ def render_demo_html(context: DemoTemplateContext) -> str:
         whatsapp_href=whatsapp_href,
         maps_href=maps_href,
     )
+    if layout is not DemoLayout.CLASSIC and not any((phone_href, whatsapp_href, maps_href)):
+        primary_label, primary_href = "İletişim Bilgileri", "#contact"
+        secondary_href = None
     if secondary_href == primary_href:
         secondary_href = None
 
@@ -206,7 +223,10 @@ def render_demo_html(context: DemoTemplateContext) -> str:
         "hero_text": escape(hero_text),
         "about_text": escape(about_text),
         "visual_label": escape(theme.visual_label),
-        "service_cards": _render_service_cards(services),
+        "service_cards": _render_service_cards(services, numbered=layout is DemoLayout.CLASSIC),
+        "layout": layout.value,
+        "hero_visual": _hair_visual() if layout is not DemoLayout.CLASSIC else "",
+        "contact_details": _v2_contact_details(phone_display, phone_href, normalized_address, maps_href),
         "phone_display": escape(phone_display or "Telefon bilgisi eklenecek"),
         "phone_href": escape(phone_href or "#contact", quote=True),
         "whatsapp_href": escape(whatsapp_href or "#contact", quote=True),
@@ -447,14 +467,40 @@ def _render_plain_link(href: str, label: str) -> str:
     return f'<a href="{escape(href, quote=True)}"{rel}>{escape(label)}</a>'
 
 
-def _render_service_cards(services: tuple[DemoService, ...]) -> str:
+def _hair_visual() -> str:
+    asset = files("web_lead_automation.demo.templates").joinpath("hair_editorial.webp")
+    if not asset.is_file():
+        return ""
+    data = base64.b64encode(asset.read_bytes()).decode("ascii")
+    return (
+        '<figure class="hero-visual"><img width="1200" height="800" '
+        f'src="data:image/webp;base64,{data}" alt="Saç bakımı temalı temsili görsel">'
+        '<figcaption>Yapay zekâ ile üretilmiş temsili görsel; işletmeye ait değildir.</figcaption></figure>'
+    )
+
+
+def _v2_contact_details(
+    phone: str, phone_href: str | None, address: str | None, maps_href: str | None
+) -> str:
+    details = []
+    if phone_href:
+        details.append(f'<p><strong>Telefon</strong><br>{escape(phone)}</p>')
+    if address:
+        details.append(f'<p><strong>Adres</strong><br>{escape(address)}</p>')
+    if maps_href:
+        details.append(_render_action_link(css_class="button button-secondary",
+                                           href=maps_href, label="Konumu Görün"))
+    return "".join(details) or "<p>İletişim bilgileri henüz mevcut değil.</p>"
+
+
+def _render_service_cards(services: tuple[DemoService, ...], *, numbered: bool = True) -> str:
     cards: list[str] = []
     for index, service in enumerate(services, start=1):
         title = _required(service.title, f"services[{index}].title")
         description = _required(service.description, f"services[{index}].description")
         cards.append(
-            "<article class=\"service-card\">"
-            f"<span class=\"service-index\">{index:02d}</span>"
+            "<article class=\"service-card\">" +
+            (f"<span class=\"service-index\">{index:02d}</span>" if numbered else "") +
             f"<h3>{escape(title)}</h3>"
             f"<p>{escape(description)}</p>"
             "</article>"

@@ -126,6 +126,9 @@ Kurallar:
 - known_services doluysa yalnızca listedeki hizmetleri hizmet kartlarında işletmeye ait olarak kullan.
 - Rating veya yorum sayısını satış/sosyal kanıt cümlesine dönüştürme.
 - Metinlerde HTML, Markdown, emoji veya doğrulanmamış üstünlük iddiası kullanma.
+- Metinleri demo hazırlayan satıcıya değil, işletmenin potansiyel müşterisine hitaben yaz.
+- Başlık kısa ve doğal olsun; işletmenin dijital vitrini, web sitesi, demo, mobil uyumluluk veya doğrulanmış veri gibi üretim sürecine ait ifadeleri hero, about, hizmet kartları ve SEO metinlerinde kullanma.
+- Hizmetler bilinmiyorsa müşteriyi hizmet seçeneklerini ve ayrıntıları doğrudan işletmeye sormaya yönlendir; olmayan hizmet, randevu, fiyat veya çalışma saati uydurma.
 - Ton sektöre uygun, sade, güven veren ve satış odaklı olsun; abartılı olmasın.
 - content_notes alanında insanın kontrol etmesi gereken belirsizlikleri kısa şekilde belirt. Sorun yoksa boş liste döndür.
 - Çıktı yalnızca istenen JSON şemasına uysun.
