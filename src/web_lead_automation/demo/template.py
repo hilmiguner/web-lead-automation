@@ -11,7 +11,7 @@ from importlib.resources import files
 from string import Template
 from urllib.parse import urlparse
 
-from web_lead_automation.demo.layout import DemoLayout
+from web_lead_automation.demo.layout import DemoLayout, HairVisualSet
 from web_lead_automation.demo.theme import ThemeKey, render_theme_css, resolve_theme
 
 
@@ -71,6 +71,8 @@ class DemoTemplateContext:
     brand_mark_text: str | None = None
     layout: DemoLayout | str = DemoLayout.CLASSIC
     known_services: tuple[str, ...] = ()
+    visual_set: HairVisualSet | str = HairVisualSet.WARM
+    gallery_enabled: bool = False
 
 
 def render_demo_html(context: DemoTemplateContext) -> str:
@@ -105,6 +107,12 @@ def render_demo_html(context: DemoTemplateContext) -> str:
     )
 
     layout = DemoLayout(context.layout)
+    visual_set = HairVisualSet(context.visual_set)
+    if type(context.gallery_enabled) is not bool:
+        raise ValueError("gallery_enabled must be a boolean.")
+    gallery_enabled = context.gallery_enabled
+    if layout is DemoLayout.CLASSIC and (visual_set is not HairVisualSet.WARM or gallery_enabled):
+        raise ValueError("Visual sets and gallery require a V2 layout.")
     if layout is not DemoLayout.CLASSIC and theme.key is not ThemeKey.HAIR_BEAUTY:
         raise ValueError("Hair V2 layouts require the hair & beauty theme.")
     if layout is DemoLayout.CLASSIC:
@@ -219,6 +227,11 @@ def render_demo_html(context: DemoTemplateContext) -> str:
     if not media_style:
         service_media = {}
 
+    atelier_style = _atelier_media_style() if visual_set is HairVisualSet.ATELIER or gallery_enabled else ""
+    hero_visual = ""
+    if layout is not DemoLayout.CLASSIC:
+        hero_visual = _atelier_hero_visual() if visual_set is HairVisualSet.ATELIER else _hair_visual()
+
     mapping = {
         "seo_title": escape(seo_title),
         "seo_description": escape(seo_description, quote=True),
@@ -232,7 +245,11 @@ def render_demo_html(context: DemoTemplateContext) -> str:
         "service_cards": _render_service_cards(services, numbered=layout is DemoLayout.CLASSIC, media=service_media),
         "service_media_style": media_style,
         "layout": layout.value,
-        "hero_visual": _hair_visual() if layout is not DemoLayout.CLASSIC else "",
+        "hero_visual": hero_visual,
+        "visual_set": visual_set.value,
+        "atelier_media_style": atelier_style,
+        "gallery_nav": '<a href="#gallery">Galeri</a>' if gallery_enabled else "",
+        "gallery_section": _illustration_gallery() if gallery_enabled else "",
         "contact_details": _v2_contact_details(phone_display, phone_href, normalized_address, maps_href),
         "phone_display": escape(phone_display or "Telefon bilgisi eklenecek"),
         "phone_href": escape(phone_href or "#contact", quote=True),
@@ -483,6 +500,43 @@ def _hair_visual() -> str:
         '<figure class="hero-visual"><img width="1200" height="800" '
         f'src="data:image/webp;base64,{data}" alt="Saç bakımı temalı temsili görsel">'
         '<figcaption>Yapay zekâ ile üretilmiş temsili görsel; işletmeye ait değildir.</figcaption></figure>'
+    )
+
+
+def _atelier_media_style() -> str:
+    asset = files("web_lead_automation.demo.templates").joinpath("hair_atelier.webp")
+    # Do not persist a selected visual preference with a silently missing image.
+    if not asset.is_file():
+        raise ValueError("The selected illustrative visual asset is unavailable.")
+    data = base64.b64encode(asset.read_bytes()).decode("ascii")
+    return f'<style>.atelier-tile {{background-image:url("data:image/webp;base64,{data}")}}</style>'
+
+
+def _atelier_hero_visual() -> str:
+    return (
+        '<figure class="hero-visual"><div class="atelier-tile atelier-hero" role="img" '
+        'aria-label="Aydınlık kuaför stüdyosu temsili görseli"></div>'
+        '<figcaption>Yapay zekâ ile üretilmiş temsili görsel; işletmeye ait değildir.</figcaption></figure>'
+    )
+
+
+def _illustration_gallery() -> str:
+    # These are generic, clearly labelled concept images, not a real portfolio.
+    cards = (
+        ("tools", "Ekipman detayları", "Makas, tarak ve havlu temsili görseli"),
+        ("chair", "Stüdyo atmosferi", "Koltuk ve ayna temsili görseli"),
+        ("style", "Stil detayları", "Fırça ve markasız şişeler temsili görseli"),
+    )
+    figures = "".join(
+        f'<figure class="gallery-card"><div class="atelier-tile atelier-{key}" role="img" '
+        f'aria-label="{alt}"></div><figcaption>{label} · Temsili</figcaption></figure>'
+        for key, label, alt in cards
+    )
+    return (
+        '<section class="section" id="gallery"><h2>İlham galerisi</h2>'
+        '<p class="gallery-notice">Yapay zekâ ile üretilmiş temsili görseller. '
+        'Bu fotoğraflar işletmeye ait değildir; gerçek işletme portföyü, ürün veya hizmet örneği değildir.</p>'
+        f'<div class="gallery-grid">{figures}</div></section>'
     )
 
 

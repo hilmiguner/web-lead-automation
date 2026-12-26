@@ -10,7 +10,7 @@ import streamlit as st
 import streamlit.components.v1 as components
 
 from web_lead_automation.config import Settings, get_settings
-from web_lead_automation.demo.layout import DemoLayout, LAYOUT_LABELS
+from web_lead_automation.demo.layout import (DemoLayout, HairVisualSet, LAYOUT_LABELS, VISUAL_SET_LABELS)
 from web_lead_automation.demo import (
     THEMES,
     DemoGenerationError,
@@ -646,6 +646,8 @@ def _render_ai_content_draft(
         saved_theme=saved_draft.theme_key if saved_draft else None,
         saved_brand_mark=saved_draft.brand_mark_text if saved_draft else None,
         saved_layout=saved_draft.layout if saved_draft else None,
+        saved_visual_set=saved_draft.visual_set if saved_draft else HairVisualSet.WARM,
+        saved_gallery_enabled=saved_draft.gallery_enabled if saved_draft else False,
         known_services=parse_known_services(known_services_raw),
         path_key=path_key,
     )
@@ -731,6 +733,8 @@ def _render_demo_generation_controls(
     path_key: str,
     saved_layout: DemoLayout | None = None,
     known_services: tuple[str, ...] = (),
+    saved_visual_set: HairVisualSet = HairVisualSet.WARM,
+    saved_gallery_enabled: bool = False,
 ) -> None:
     """Render demo generation, preview, sharing and cleanup controls."""
 
@@ -759,6 +763,8 @@ def _render_demo_generation_controls(
         )
 
     layout = DemoLayout.CLASSIC
+    visual_set = HairVisualSet.WARM
+    gallery_enabled = False
     if selected_theme_value == ThemeKey.HAIR_BEAUTY.value:
         layout_options = list(DemoLayout)
         default_layout = saved_layout or DemoLayout.CLASSIC
@@ -771,6 +777,17 @@ def _render_demo_generation_controls(
         )
         if layout is not DemoLayout.CLASSIC:
             st.caption("V2 tasarımının renkleri sabittir. Görsel temsilidir; işletmeye ait değildir.")
+            visual_options = list(HairVisualSet)
+            visual_set = st.selectbox(
+                "Fotoğraf seti", options=visual_options,
+                index=visual_options.index(saved_visual_set), format_func=VISUAL_SET_LABELS.__getitem__,
+                key=f"demo_visual_set_{place.place_id}",
+            )
+            gallery_enabled = st.checkbox(
+                "Temsili ilham galerisini göster", value=saved_gallery_enabled,
+                help="Bu bir işletme portföyü değildir. Yalnızca AI üretimi temsili stüdyo ve ekipman görselleri.",
+                key=f"demo_gallery_{place.place_id}",
+            )
 
     if st.button(
         "Demo Oluştur / Yeniden Oluştur",
@@ -793,6 +810,8 @@ def _render_demo_generation_controls(
                     brand_mark_text=brand_mark.strip() or None,
                     layout=layout,
                     known_services=known_services,
+                    visual_set=visual_set,
+                    gallery_enabled=gallery_enabled,
                 )
             )
         except (DemoGenerationError, ValueError) as exc:

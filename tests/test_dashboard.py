@@ -276,3 +276,66 @@ _render_ai_content_draft(_lead(), settings, repository)
     assert not at.exception and not at.error
     assert generated.index_path.read_text(encoding="utf-8").count('class="service-figure"') == 3
     assert AppTest.from_string(app, default_timeout=15).run().text_area(key=key).value == expected
+
+
+def test_v25_gallery_and_visual_set_controls_roundtrip(tmp_path):
+    import json
+    from streamlit.testing.v1 import AppTest
+    from web_lead_automation.demo import DemoGenerationRequest, DemoGenerator
+    from web_lead_automation.demo.layout import DemoLayout, HairVisualSet
+    from web_lead_automation.services.ai_content import DemoAIContent, GeneratedService
+    content=DemoAIContent(
+        tone="Sade", hero_title="Saç kesimi hakkında bilgi alın",
+        hero_text="Gemlik'te seçenekleri inceleyin.",
+        about_text="Seçenekler hakkında doğrudan bilgi alın.",
+        services=(
+            GeneratedService(title="Saç kesimi",description="Saç kesimi hakkında bilgi alın."),
+            GeneratedService(title="Sakal bakımı",description="Sakal bakımı hakkında bilgi alın."),
+            GeneratedService(title="Fön",description="Fön hakkında bilgi alın."),
+        ),
+        primary_cta_text="İletişime geçin", secondary_cta_text="Telefonla görüşün",
+        seo_title="Örnek Kuaför", seo_description="Sentetik site önizlemesi.", content_notes=(),
+    )
+    demos=tmp_path/"demos"
+    generated=DemoGenerator(demos).generate(DemoGenerationRequest(
+        external_place_id="place-1", business_name="Örnek Kuaför", sector="kuaför berber",
+        content=content, phone_number="0224 000 00 00", layout="hair_studio",
+        visual_set="warm", gallery_enabled=False,
+    ))
+    app=f"""
+from pathlib import Path
+from test_dashboard import _lead
+from web_lead_automation.dashboard import _render_ai_content_draft
+from web_lead_automation.config import Settings
+from web_lead_automation.storage.crm import LeadRepository
+s=Settings(_env_file=None, app_env="test", lead_db_path=Path({str(tmp_path/'crm.sqlite3')!r}),
+           demo_output_path=Path({str(demos)!r}), google_places_api_key=None, openai_api_key=None,
+           netlify_auth_token=None, netlify_site_id=None)
+r=LeadRepository(s.lead_db_path); r.initialize()
+_render_ai_content_draft(_lead(),s,r)
+"""
+    def fresh():
+        return AppTest.from_string(app,default_timeout=15).run()
+    at=fresh()
+    assert not at.exception
+    vk="demo_visual_set_place-1"; gk="demo_gallery_place-1"
+    assert at.selectbox(key=vk).value is HairVisualSet.WARM
+    assert at.checkbox(key=gk).value is False
+    at.selectbox(key=vk).select(HairVisualSet.ATELIER).run()
+    at.checkbox(key=gk).check().run()
+    at.button(key="generate_demo_place-1").click().run()
+    assert not at.exception and not at.error
+    assert 'id="gallery"' in generated.index_path.read_text(encoding="utf-8")
+    at=fresh()
+    assert at.selectbox(key=vk).value is HairVisualSet.ATELIER
+    assert at.checkbox(key=gk).value is True
+    at.checkbox(key=gk).uncheck().run()
+    at.button(key="generate_demo_place-1").click().run()
+    assert 'id="gallery"' not in generated.index_path.read_text(encoding="utf-8")
+    at=fresh()
+    assert at.checkbox(key=gk).value is False
+    at.selectbox(key="demo_layout_place-1").select(DemoLayout.CLASSIC).run()
+    at.button(key="generate_demo_place-1").click().run()
+    payload=json.loads(generated.manifest_path.read_text(encoding="utf-8"))
+    assert payload["visual_set"]=="warm" and payload["gallery_enabled"] is False
+    assert 'data-visual-set' not in generated.index_path.read_text(encoding="utf-8")

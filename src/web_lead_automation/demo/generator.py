@@ -14,7 +14,7 @@ from typing import Any
 
 from pydantic import ValidationError
 
-from web_lead_automation.demo.layout import DemoLayout
+from web_lead_automation.demo.layout import DemoLayout, HairVisualSet
 from web_lead_automation.demo.template import (
     DemoService,
     DemoTemplateContext,
@@ -64,6 +64,8 @@ class DemoGenerationRequest:
     brand_mark_text: str | None = None
     layout: DemoLayout | str = DemoLayout.CLASSIC
     known_services: tuple[str, ...] = ()
+    visual_set: HairVisualSet | str = HairVisualSet.WARM
+    gallery_enabled: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -89,6 +91,8 @@ class SavedDemoDraft:
     brand_mark_text: str | None
     layout: DemoLayout = DemoLayout.CLASSIC
     known_services: tuple[str, ...] = ()
+    visual_set: HairVisualSet = HairVisualSet.WARM
+    gallery_enabled: bool = False
 
 
 class DemoGenerator:
@@ -138,6 +142,8 @@ class DemoGenerator:
                 brand_mark_text=request.brand_mark_text,
                 layout=request.layout,
                 known_services=request.known_services,
+                visual_set=request.visual_set,
+                gallery_enabled=request.gallery_enabled,
             )
         )
         manifest = _manifest_json(
@@ -223,6 +229,10 @@ class DemoGenerator:
             content = DemoAIContent.model_validate(payload["content"])
             theme_key = ThemeKey(payload["theme"])
             layout = DemoLayout(payload.get("layout", DemoLayout.CLASSIC.value))
+            visual_set = HairVisualSet(payload.get("visual_set", HairVisualSet.WARM.value))
+            gallery_enabled = payload.get("gallery_enabled", False)
+            if type(gallery_enabled) is not bool or (layout is DemoLayout.CLASSIC and (visual_set is not HairVisualSet.WARM or gallery_enabled)):
+                raise DemoGenerationError("Saved demo visual preferences are invalid.")
             known_services = payload.get("known_services", [])
             if not isinstance(known_services, list) or any(not isinstance(item, str) for item in known_services):
                 raise DemoGenerationError("Saved demo verified services are invalid.")
@@ -243,6 +253,8 @@ class DemoGenerator:
             brand_mark_text=brand_mark,
             layout=layout,
             known_services=tuple(known_services),
+            visual_set=visual_set,
+            gallery_enabled=gallery_enabled,
         )
 
 
@@ -281,6 +293,8 @@ def _manifest_json(
         "theme": theme_key.value,
         "layout": DemoLayout(request.layout).value,
         "known_services": list(request.known_services),
+        "visual_set": HairVisualSet(request.visual_set).value,
+        "gallery_enabled": request.gallery_enabled,
         "brand_mark_text": request.brand_mark_text,
         "content": request.content.model_dump(mode="json"),
         "contact": {

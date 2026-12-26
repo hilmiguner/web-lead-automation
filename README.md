@@ -97,6 +97,10 @@ işletmeye ait değildir; bu bilgi görselin yanında gösterilir. V2 hizmet kar
 saç kesimi, sakal bakımı ve fön için temsili görseller yalnızca operatörün
 Doğrulanmış hizmetler alanında belirttiği kategoriyle eşleşirse görünür.
 Eşleşmeyen kartlar metin olarak kalır; liste demo taslağına kaydedilir.
+V2 düzenlerinde **Fotoğraf seti** (Sıcak / Atölye) seçilebilir; isteğe bağlı
+**Temsili ilham galerisini göster** seçeneği varsayılan kapalıdır. Galeri
+gerçek işletme portföyü değildir. Seçimler yalnızca demo yeniden oluşturulduğunda
+kaydedilir; eski demolar Sıcak ve galeri kapalı olarak açılır.
 
 Kabul testinde ayrı demo çıktı klasörü kullanın ve yayınlama/temizleme
 işlemlerini çalıştırmayın: mevcut Netlify yayıncısı tüm yerel demo dizinini

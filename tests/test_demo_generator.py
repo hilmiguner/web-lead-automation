@@ -204,7 +204,7 @@ def test_hair_v2_roundtrip_and_self_contained_media(tmp_path, layout):
     request = _request(layout=layout, whatsapp_number=None, brand_mark_text="OK")
     generated = generator.generate(request)
     html = generated.index_path.read_text(encoding="utf-8")
-    assert f'<body data-layout="{layout}">' in html
+    assert f'<body data-layout="{layout}" data-visual-set="warm">' in html
     assert '<span class="brand-mark">OK</span>' in html
     assert 'name="robots" content="noindex, nofollow"' in html
     assert "işletmeye ait değildir" in html
@@ -313,6 +313,64 @@ def test_v24_old_manifest_missing_verified_services_and_invalid_values(tmp_path)
     res.manifest_path.write_text(json.dumps(payload),encoding="utf-8")
     assert gen.load_saved_draft(external_place_id=req.external_place_id,business_name=req.business_name).known_services==()
     payload["known_services"]="sac kesimi"
+    res.manifest_path.write_text(json.dumps(payload),encoding="utf-8")
+    with pytest.raises(DemoGenerationError):
+        gen.load_saved_draft(external_place_id=req.external_place_id,business_name=req.business_name)
+
+
+@pytest.mark.parametrize("layout", ["hair_editorial", "hair_studio"])
+@pytest.mark.parametrize("visual_set", ["warm", "atelier"])
+@pytest.mark.parametrize("gallery_enabled", [False, True])
+def test_v25_visual_set_gallery_roundtrip(tmp_path, layout, visual_set, gallery_enabled):
+    gen=DemoGenerator(tmp_path)
+    req=_request(layout=layout,visual_set=visual_set,gallery_enabled=gallery_enabled)
+    result=gen.generate(req)
+    html=result.index_path.read_text(encoding="utf-8")
+    assert f'data-visual-set="{visual_set}"' in html
+    assert ('class="atelier-tile atelier-hero"' in html)==(visual_set=="atelier")
+    assert ('id="gallery"' in html)==gallery_enabled
+    assert ('href="#gallery"' in html)==gallery_enabled
+    if gallery_enabled:
+        assert html.count('class="gallery-card"')==3
+        assert "gerçek işletme portföyü, ürün veya hizmet örneği değildir" in html
+    assert html.count('data:image/webp;base64,') == (1 + int(gallery_enabled and visual_set=="warm"))
+    assert len(html.encode())<250_000
+    restored=gen.load_saved_draft(external_place_id=req.external_place_id,business_name=req.business_name)
+    assert restored.visual_set.value==visual_set and restored.gallery_enabled is gallery_enabled
+
+
+def test_v25_gallery_and_service_assets_once_and_size_bound(tmp_path):
+    content=_content().model_copy(update={"services": (
+        GeneratedService(title="Saç kesimi",description="Saç kesimi hakkında bilgi alın."),
+        GeneratedService(title="Sakal bakımı",description="Sakal hakkında bilgi alın."),
+        GeneratedService(title="Fön",description="Fön hakkında doğrudan bilgi alın."),
+    )})
+    req=_request(layout="hair_editorial",visual_set="warm",gallery_enabled=True,content=content,
+                 known_services=("Saç kesimi","Sakal tıraşı","Fön"))
+    result=DemoGenerator(tmp_path).generate(req)
+    html=result.index_path.read_text(encoding="utf-8")
+    assert html.count("data:image/webp;base64,")==3
+    assert html.count('class="service-figure"')==3
+    assert html.count('class="gallery-card"')==3
+    assert len(html.encode())<325_000
+
+
+def test_v25_old_manifest_defaults_and_invalid_preferences(tmp_path):
+    gen=DemoGenerator(tmp_path)
+    req=_request(layout="hair_studio")
+    res=gen.generate(req)
+    payload=json.loads(res.manifest_path.read_text(encoding="utf-8"))
+    payload.pop("visual_set");payload.pop("gallery_enabled")
+    res.manifest_path.write_text(json.dumps(payload),encoding="utf-8")
+    restored=gen.load_saved_draft(external_place_id=req.external_place_id,business_name=req.business_name)
+    assert restored.visual_set.value=="warm" and restored.gallery_enabled is False
+    old_html=res.index_path.read_bytes()
+    for changes in ({"visual_set":"bad"},{"gallery_enabled":"false"},{"layout":"classic","gallery_enabled":True},
+                    {"layout":"classic","visual_set":"atelier"}):
+        with pytest.raises(ValueError):
+            gen.generate(_request(**({"layout":"hair_studio"}|changes)))
+        assert old_html==res.index_path.read_bytes()
+    payload["gallery_enabled"]="false"
     res.manifest_path.write_text(json.dumps(payload),encoding="utf-8")
     with pytest.raises(DemoGenerationError):
         gen.load_saved_draft(external_place_id=req.external_place_id,business_name=req.business_name)
