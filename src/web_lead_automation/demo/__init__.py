@@ -8,6 +8,7 @@ from web_lead_automation.demo.generator import (
     SavedDemoDraft,
     demo_slug,
 )
+from web_lead_automation.demo.layout import DemoLayout
 from web_lead_automation.demo.template import (
     DemoService,
     DemoTemplateContext,
@@ -25,6 +26,7 @@ __all__ = [
     "DemoGenerationError",
     "DemoGenerationRequest",
     "DemoGenerator",
+    "DemoLayout",
     "DemoService",
     "DemoTemplateContext",
     "DemoTheme",

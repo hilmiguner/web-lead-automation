@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import re
 import unicodedata
 from dataclasses import dataclass
@@ -10,6 +11,7 @@ from importlib.resources import files
 from string import Template
 from urllib.parse import urlparse
 
+from web_lead_automation.demo.layout import DemoLayout, HairVisualSet
 from web_lead_automation.demo.theme import ThemeKey, render_theme_css, resolve_theme
 
 
@@ -32,7 +34,8 @@ document.addEventListener("click", function (event) {
     return;
   }
   event.preventDefault();
-  target.scrollIntoView({behavior: "smooth", block: "start"});
+  var reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  target.scrollIntoView({behavior: reduced ? "auto" : "smooth", block: "start"});
 });
 </script>"""
 
@@ -66,6 +69,10 @@ class DemoTemplateContext:
     theme: ThemeKey | str | None = None
     place_types: tuple[str, ...] = ()
     brand_mark_text: str | None = None
+    layout: DemoLayout | str = DemoLayout.CLASSIC
+    known_services: tuple[str, ...] = ()
+    visual_set: HairVisualSet | str = HairVisualSet.WARM
+    gallery_enabled: bool = False
 
 
 def render_demo_html(context: DemoTemplateContext) -> str:
@@ -99,30 +106,46 @@ def render_demo_html(context: DemoTemplateContext) -> str:
         place_types=tuple(context.place_types),
     )
 
-    template_text = (
-        files("web_lead_automation.demo.templates")
-        .joinpath("default.html")
-        .read_text(encoding="utf-8")
-    )
-    template_text = template_text.replace(
-        '<span class="brand-mark">$business_name</span>',
-        '<span class="brand-mark">$brand_initial</span>',
-        1,
-    )
-    template_text = _replace_action_blocks(template_text)
-    template_text = _inject_internal_navigation(template_text)
+    layout = DemoLayout(context.layout)
+    visual_set = HairVisualSet(context.visual_set)
+    if type(context.gallery_enabled) is not bool:
+        raise ValueError("gallery_enabled must be a boolean.")
+    gallery_enabled = context.gallery_enabled
+    if layout is DemoLayout.CLASSIC and (visual_set is not HairVisualSet.WARM or gallery_enabled):
+        raise ValueError("Visual sets and gallery require a V2 layout.")
+    if layout is not DemoLayout.CLASSIC and theme.key is not ThemeKey.HAIR_BEAUTY:
+        raise ValueError("Hair V2 layouts require the hair & beauty theme.")
+    if layout is DemoLayout.CLASSIC:
+        template_text = (
+            files("web_lead_automation.demo.templates")
+            .joinpath("default.html")
+            .read_text(encoding="utf-8")
+        )
+        template_text = template_text.replace(
+            '<span class="brand-mark">$business_name</span>',
+            '<span class="brand-mark">$brand_initial</span>',
+            1,
+        )
+        template_text = _replace_action_blocks(template_text)
+        template_text = _inject_internal_navigation(template_text)
 
-    theme_style = (
-        f'<style data-demo-theme="{escape(theme.key.value, quote=True)}">\n'
-        f"{render_theme_css(theme)}\n"
-        "</style>"
-    )
-    template_text = template_text.replace("</head>", f"{theme_style}\n</head>", 1)
-    template_text = template_text.replace(
-        "İşletmenize hızlıca ulaşın, hizmetleri inceleyin ve konum bilgisine tek ekrandan erişin.",
-        "$visual_label",
-        1,
-    )
+        theme_style = (
+            f'<style data-demo-theme="{escape(theme.key.value, quote=True)}">\n'
+            f"{render_theme_css(theme)}\n"
+            "</style>"
+        )
+        template_text = template_text.replace("</head>", f"{theme_style}\n</head>", 1)
+        template_text = template_text.replace(
+            "İşletmenize hızlıca ulaşın, hizmetleri inceleyin ve konum bilgisine tek ekrandan erişin.",
+            "$visual_label",
+            1,
+        )
+
+    else:
+        template_text = files("web_lead_automation.demo.templates").joinpath(
+            "hair_v2.html"
+        ).read_text(encoding="utf-8")
+        template_text = _inject_internal_navigation(template_text)
 
     phone_display = (context.phone_number or "").strip()
     phone_digits = _phone_digits(phone_display)
@@ -149,6 +172,9 @@ def render_demo_html(context: DemoTemplateContext) -> str:
         whatsapp_href=whatsapp_href,
         maps_href=maps_href,
     )
+    if layout is not DemoLayout.CLASSIC and not any((phone_href, whatsapp_href, maps_href)):
+        primary_label, primary_href = "İletişim Bilgileri", "#contact"
+        secondary_href = None
     if secondary_href == primary_href:
         secondary_href = None
 
@@ -196,6 +222,16 @@ def render_demo_html(context: DemoTemplateContext) -> str:
         or f"{business_name} için hazırlanmış web sitesi demo önizlemesi."
     ).strip()
 
+    service_media = _service_media(services, context.known_services) if layout is not DemoLayout.CLASSIC else {}
+    media_style = _service_media_style() if service_media else ""
+    if not media_style:
+        service_media = {}
+
+    atelier_style = _atelier_media_style() if visual_set is HairVisualSet.ATELIER or gallery_enabled else ""
+    hero_visual = ""
+    if layout is not DemoLayout.CLASSIC:
+        hero_visual = _atelier_hero_visual() if visual_set is HairVisualSet.ATELIER else _hair_visual()
+
     mapping = {
         "seo_title": escape(seo_title),
         "seo_description": escape(seo_description, quote=True),
@@ -206,7 +242,15 @@ def render_demo_html(context: DemoTemplateContext) -> str:
         "hero_text": escape(hero_text),
         "about_text": escape(about_text),
         "visual_label": escape(theme.visual_label),
-        "service_cards": _render_service_cards(services),
+        "service_cards": _render_service_cards(services, numbered=layout is DemoLayout.CLASSIC, media=service_media),
+        "service_media_style": media_style,
+        "layout": layout.value,
+        "hero_visual": hero_visual,
+        "visual_set": visual_set.value,
+        "atelier_media_style": atelier_style,
+        "gallery_nav": '<a href="#gallery">Galeri</a>' if gallery_enabled else "",
+        "gallery_section": _illustration_gallery() if gallery_enabled else "",
+        "contact_details": _v2_contact_details(phone_display, phone_href, normalized_address, maps_href),
         "phone_display": escape(phone_display or "Telefon bilgisi eklenecek"),
         "phone_href": escape(phone_href or "#contact", quote=True),
         "whatsapp_href": escape(whatsapp_href or "#contact", quote=True),
@@ -447,16 +491,130 @@ def _render_plain_link(href: str, label: str) -> str:
     return f'<a href="{escape(href, quote=True)}"{rel}>{escape(label)}</a>'
 
 
-def _render_service_cards(services: tuple[DemoService, ...]) -> str:
+def _hair_visual() -> str:
+    asset = files("web_lead_automation.demo.templates").joinpath("hair_editorial.webp")
+    if not asset.is_file():
+        return ""
+    data = base64.b64encode(asset.read_bytes()).decode("ascii")
+    return (
+        '<figure class="hero-visual"><img width="1200" height="800" '
+        f'src="data:image/webp;base64,{data}" alt="Saç bakımı temalı temsili görsel">'
+        '<figcaption>Yapay zekâ ile üretilmiş temsili görsel; işletmeye ait değildir.</figcaption></figure>'
+    )
+
+
+def _atelier_media_style() -> str:
+    asset = files("web_lead_automation.demo.templates").joinpath("hair_atelier.webp")
+    # Do not persist a selected visual preference with a silently missing image.
+    if not asset.is_file():
+        raise ValueError("The selected illustrative visual asset is unavailable.")
+    data = base64.b64encode(asset.read_bytes()).decode("ascii")
+    return f'<style>.atelier-tile {{background-image:url("data:image/webp;base64,{data}")}}</style>'
+
+
+def _atelier_hero_visual() -> str:
+    return (
+        '<figure class="hero-visual"><div class="atelier-tile atelier-hero" role="img" '
+        'aria-label="Aydınlık kuaför stüdyosu temsili görseli"></div>'
+        '<figcaption>Yapay zekâ ile üretilmiş temsili görsel; işletmeye ait değildir.</figcaption></figure>'
+    )
+
+
+def _illustration_gallery() -> str:
+    # These are generic, clearly labelled concept images, not a real portfolio.
+    cards = (
+        ("tools", "Ekipman detayları", "Makas, tarak ve havlu temsili görseli"),
+        ("chair", "Stüdyo atmosferi", "Koltuk ve ayna temsili görseli"),
+        ("style", "Stil detayları", "Fırça ve markasız şişeler temsili görseli"),
+    )
+    figures = "".join(
+        f'<figure class="gallery-card"><div class="atelier-tile atelier-{key}" role="img" '
+        f'aria-label="{alt}"></div><figcaption>{label} · Temsili</figcaption></figure>'
+        for key, label, alt in cards
+    )
+    return (
+        '<section class="section" id="gallery"><h2>İlham galerisi</h2>'
+        '<p class="gallery-notice">Yapay zekâ ile üretilmiş temsili görseller. '
+        'Bu fotoğraflar işletmeye ait değildir; gerçek işletme portföyü, ürün veya hizmet örneği değildir.</p>'
+        f'<div class="gallery-grid">{figures}</div></section>'
+    )
+
+
+def _v2_contact_details(
+    phone: str, phone_href: str | None, address: str | None, maps_href: str | None
+) -> str:
+    details = []
+    if phone_href:
+        details.append(f'<p><strong>Telefon</strong><br>{escape(phone)}</p>')
+    if address:
+        details.append(f'<p><strong>Adres</strong><br>{escape(address)}</p>')
+    if maps_href:
+        details.append(_render_action_link(css_class="button button-secondary",
+                                           href=maps_href, label="Konumu Görün"))
+    return "".join(details) or "<p>İletişim bilgileri henüz mevcut değil.</p>"
+
+
+# Restrict photo selection to explicitly operator-confirmed service categories.
+# Exact normalized aliases avoid guessing from AI descriptions, sector or business type.
+_HAIR_SERVICE_ALIASES = {
+    "cut": frozenset(("sac kesimi", "erkek sac kesimi", "sac kesim", "sac tirasi", "erkek sac tirasi")),
+    "beard": frozenset(("sakal tirasi", "sakal bakimi", "sakal kesimi", "sakal sekillendirme")),
+    "style": frozenset(("fon", "sac sekillendirme", "sac fonu", "fon cekimi")),
+}
+_HAIR_SERVICE_ALT = {
+    "cut": "Saç kesimi temsili görseli",
+    "beard": "Sakal bakımı temsili görseli",
+    "style": "Saç şekillendirme temsili görseli",
+}
+
+
+def _service_category(label: str) -> str | None:
+    normalized = unicodedata.normalize("NFKD", label.strip().casefold().replace("ı", "i"))
+    normalized = " ".join("".join(c for c in normalized if not unicodedata.combining(c)).split())
+    return next((key for key, aliases in _HAIR_SERVICE_ALIASES.items() if normalized in aliases), None)
+
+
+def _service_media(services: tuple[DemoService, ...], known: tuple[str, ...]) -> dict[int, str]:
+    verified = {_service_category(label) for label in known}
+    used = set()
+    result = {}
+    for index, service in enumerate(services, start=1):
+        category = _service_category(service.title)
+        if category is not None and category in verified and category not in used:
+            result[index] = category
+            used.add(category)
+    return result
+
+
+def _service_media_style() -> str:
+    asset = files("web_lead_automation.demo.templates").joinpath("hair_services.webp")
+    if not asset.is_file():
+        return ""
+    data = base64.b64encode(asset.read_bytes()).decode("ascii")
+    return f'<style>.service-media {{background-image:url("data:image/webp;base64,{data}")}}</style>'
+
+
+def _render_service_cards(services: tuple[DemoService, ...], *, numbered: bool = True,
+                          media: dict[int, str] | None = None) -> str:
     cards: list[str] = []
     for index, service in enumerate(services, start=1):
         title = _required(service.title, f"services[{index}].title")
         description = _required(service.description, f"services[{index}].description")
+        category = (media or {}).get(index)
+        visual = ""
+        if category:
+            visual = (
+                f'<figure class="service-figure"><div class="service-media service-media--{category}" '
+                f'role="img" aria-label="{_HAIR_SERVICE_ALT[category]}"></div>'
+                '<figcaption>AI üretimi temsili görsel · İşletmeye ait değildir.</figcaption></figure>'
+            )
         cards.append(
-            "<article class=\"service-card\">"
-            f"<span class=\"service-index\">{index:02d}</span>"
+            "<article class=\"service-card\">" + visual +
+            (f"<span class=\"service-index\">{index:02d}</span>" if numbered else "") +
+            ('<div class="service-copy">' if not numbered else "") +
             f"<h3>{escape(title)}</h3>"
-            f"<p>{escape(description)}</p>"
+            f"<p>{escape(description)}</p>" +
+            ("</div>" if not numbered else "") +
             "</article>"
         )
     return "\n".join(cards)

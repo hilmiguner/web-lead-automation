@@ -378,6 +378,20 @@ generate_outreach_message
 - [ ] Günlük satış listesi
 - [ ] Demo oluşturmaya uygun lead önerileri
 
+## Demo Engine V2 — görsel satış kalitesi (M6.3 öncesi pilot)
+
+- [x] Kuaför/berber için opt-in, farklı yerleşimli Editorial ve Studio tasarımları
+- [x] AI üretimi temsili görsel, görünür açıklama, self-contained HTML
+- [x] Müşteri odaklı AI metin yönergesi; doğrulanmamış iddiaları önleme
+- [x] V1 manifest uyumluluğu ve yerel otomatik regresyon
+- [x] V2.3 Windows local masaüstü/mobil görsel kabul (bc48e2a CI başarılı)
+- [x] V2.4 doğrulanmış hizmetlere özel, temsili kart görselleri ve iletişim düzeni; yerel kabul
+- [ ] Bütünleşik son aday CI ve PR onayı
+- [x] V2.5 iki bağımsız fotoğraf seti, isteğe bağlı temsili ilham galerisi; yerel kabul
+- [ ] Diğer sektörlere genişleme; demo varyantı bazında gerçek satış dönüşümü ölçümü
+
+Bkz. [pilot geliştirme ve QA kaydı](docs/DEMO_ENGINE_V2_PILOT.md).
+
 ## M6.3 — Demo automation v2
 
 - [ ] Yüksek skorlu lead'ler için demo hazırlama kuyruğu

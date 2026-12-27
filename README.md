@@ -69,7 +69,7 @@ Başlangıç bölgesi: **Gemlik → Bursa → yakın ilçeler**.
 - Doğrulanmamış hizmet ve işletme iddialarını azaltan prompt kuralları
 - Sektöre göre otomatik seçilen güvenli demo tema presetleri
 - Kuaför/güzellik, otomotiv, emlak, lojistik, etkinlik, yapı ve genel kurumsal paletler
-- Harici işletme fotoğrafı kopyalamadan CSS tabanlı güvenli placeholder görseller
+- Klasik CSS görselleri; kuaför/berber pilotunda iki isteğe bağlı V2 düzeni ve gömülü, açıkça etiketlenmiş AI temsili görsel
 - Kısa monogram / marka alanı desteği
 - Dashboard üzerinden `Demo Oluştur / Yeniden Oluştur` akışı
 - Lead başına deterministik ve dosya sistemi güvenli demo klasörü
@@ -86,6 +86,25 @@ Başlangıç bölgesi: **Gemlik → Bursa → yakın ilçeler**.
 - Outreach Assistant: yeni arama yapmadan SQLite kayıtlarından satış metni, iletişim kaydı ve takip yönetimi
 
 CRM ve Outreach sayfaları yeni oturumda da erişilebilir. Google Places arama sonuçları geçici kalır; telefon, adres ve skor gibi güncel arama alanları için gerektiğinde kullanıcı yeni arama başlatır. Bu özellik yeni işletme detaylarını kalıcılaştırmaz ve otomatik mesaj göndermez.
+
+## Demo Engine V2 — kuaför/berber pilotu
+
+Bakım & Stil teması seçildiğinde **Sayfa tasarımı** alanından Klasik (V1),
+Editorial (koyu, iki sütun) veya Studio (açık, geniş fotoğraf) seçilebilir.
+Yeni tasarım ancak Demo Oluştur / Yeniden Oluştur ile yerel dosyaya yazılır;
+eski manifestler klasik olarak açılır. V2 fotoğrafı AI üretimi olup gerçek
+işletmeye ait değildir; bu bilgi görselin yanında gösterilir. V2 hizmet kartlarında
+saç kesimi, sakal bakımı ve fön için temsili görseller yalnızca operatörün
+Doğrulanmış hizmetler alanında belirttiği kategoriyle eşleşirse görünür.
+Eşleşmeyen kartlar metin olarak kalır; liste demo taslağına kaydedilir.
+V2 düzenlerinde **Fotoğraf seti** (Sıcak / Atölye) seçilebilir; isteğe bağlı
+**Temsili ilham galerisini göster** seçeneği varsayılan kapalıdır. Galeri
+gerçek işletme portföyü değildir. Seçimler yalnızca demo yeniden oluşturulduğunda
+kaydedilir; eski demolar Sıcak ve galeri kapalı olarak açılır.
+
+Kabul testinde ayrı demo çıktı klasörü kullanın ve yayınlama/temizleme
+işlemlerini çalıştırmayın: mevcut Netlify yayıncısı tüm yerel demo dizinini
+senkronize eder. Ayrıntılar: [V2 pilot kaydı](docs/DEMO_ENGINE_V2_PILOT.md).
 
 ## Kurulum
 
